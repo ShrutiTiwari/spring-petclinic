@@ -1,0 +1,302 @@
+{
+  "description": "Manual engineering observations made by reading source code. They are not computed by the dashboard. Each reference carries an anchor: the dashboard re-reads the current source and flags a reference as drifted when the anchor is no longer on the cited line. Impact, severity and actionability are the reviewer's judgement under policy §7; each has a written rationale.",
+  "reviewedOn": "2026-12-12",
+  "reviewedBy": "Manual source review (Claude Code session)",
+  "findings": [
+    {
+      "id": "M1",
+      "lens": "functional-correctness",
+      "kind": "Observation",
+      "title": "MySQL integration tests provision MySQL with Testcontainers",
+      "statement": "MySqlIntegrationTests declares a static MySQLContainer field annotated with @Container and @ServiceConnection inside a class annotated with @Testcontainers. The JUnit extension starts a throwaway container from the pinned image, and Spring Boot points the datasource at it automatically.",
+      "implication": "No local MySQL installation is needed, but a Docker environment is. The image tag is pinned in test code, separately from docker-compose.yml.",
+      "confidence": "High",
+      "references": [
+        {
+          "type": "source",
+          "root": "test",
+          "className": "org.springframework.samples.petclinic.MySqlIntegrationTests",
+          "line": 41,
+          "anchor": "@Testcontainers(disabledWithoutDocker = true)"
+        },
+        {
+          "type": "source",
+          "root": "test",
+          "className": "org.springframework.samples.petclinic.MySqlIntegrationTests",
+          "line": 46,
+          "endLine": 48,
+          "anchor": "@ServiceConnection"
+        }
+      ],
+      "investigate": [
+        "Check that the image tag pinned in code matches the one in docker-compose.yml and the version you run in production."
+      ]
+    },
+    {
+      "id": "M2",
+      "lens": "functional-correctness",
+      "kind": "Observation",
+      "title": "PostgreSQL integration tests use Spring Boot Docker Compose support",
+      "statement": "PostgresIntegrationTests enables Docker Compose in tests (spring.docker.compose.skip.in-tests=false) and starts only the 'postgres' service from docker-compose.yml with --force-recreate and --renew-anon-volumes. spring-boot-docker-compose is a test-scoped dependency.",
+      "implication": "The image version comes from docker-compose.yml, not from test code, and the container uses fixed host port 5432. A database already running on that port, or a missing docker compose CLI, changes the outcome.",
+      "confidence": "High",
+      "references": [
+        {
+          "type": "source",
+          "root": "test",
+          "className": "org.springframework.samples.petclinic.PostgresIntegrationTests",
+          "line": 49,
+          "endLine": 50,
+          "anchor": "spring.docker.compose.skip.in-tests=false"
+        },
+        {
+          "type": "artifact",
+          "artifactId": "docker-compose",
+          "path": "docker-compose.yml",
+          "line": 14,
+          "endLine": 15,
+          "anchor": "postgres:"
+        },
+        {
+          "type": "artifact",
+          "artifactId": "pom",
+          "path": "pom.xml",
+          "line": 136,
+          "anchor": "spring-boot-docker-compose"
+        }
+      ],
+      "investigate": [
+        "Compare how the two databases are provisioned: Testcontainers uses random ports and isolation, while Compose uses fixed ports and a shared project network."
+      ]
+    },
+    {
+      "id": "M3",
+      "lens": "functional-correctness",
+      "kind": "Weakness",
+      "state": "Needs Attention",
+      "title": "Repository findAll() tests contain no explicit assertions",
+      "statement": "The findAll() tests in the H2, MySQL and PostgreSQL integration classes call vets.findAll() twice and assert nothing. They pass unless an exception is thrown.",
+      "implication": "A passing result shows only that the query executes without an exception. It does not show that the correct vets, specialties or row counts come back. These tests count towards the pass rate and coverage, but their assertions are weak.",
+      "policyRule": "Passing tests must not be described as proof of complete application correctness (Policy §5 Functional Correctness). Coverage must not be treated as proof of effective assertions (Policy §5 Test Effectiveness).",
+      "confidence": "High",
+      "references": [
+        {
+          "type": "source",
+          "root": "test",
+          "className": "org.springframework.samples.petclinic.PetClinicIntegrationTests",
+          "line": 42,
+          "endLine": 45,
+          "anchor": "void findAll()"
+        },
+        {
+          "type": "source",
+          "root": "test",
+          "className": "org.springframework.samples.petclinic.MySqlIntegrationTests",
+          "line": 57,
+          "endLine": 60,
+          "anchor": "void findAll()"
+        },
+        {
+          "type": "source",
+          "root": "test",
+          "className": "org.springframework.samples.petclinic.PostgresIntegrationTests",
+          "line": 77,
+          "endLine": 80,
+          "anchor": "void findAll()"
+        }
+      ],
+      "investigate": [
+        "Ask what a regression in VetRepository.findAll() would have to look like for these tests to fail.",
+        "Mutation testing (not yet available) would quantify this weakness."
+      ],
+      "impact": "Medium",
+      "severity": "Moderate",
+      "actionability": "High",
+      "ratingRationale": "Wrong vet data would reach users, but the page is read-only. Adding assertions is a small change."
+    },
+    {
+      "id": "M4",
+      "lens": "functional-correctness",
+      "kind": "Weakness",
+      "state": "Needs Attention",
+      "title": "Cache effectiveness is not explicitly verified",
+      "statement": "The second findAll() call in each integration test is commented '// served from cache', but no test checks a cache hit, the CacheManager contents or the number of queries. JCache statistics are enabled in CacheConfiguration but are not asserted in tests or exported as Actuator metrics.",
+      "implication": "If @Cacheable stopped working (for example, the cache name changed or the proxy was bypassed), every test would still pass. The comment states intent, not verified behaviour.",
+      "policyRule": "Passing tests must not be described as proof of complete application correctness (Policy §5 Functional Correctness).",
+      "confidence": "High",
+      "references": [
+        {
+          "type": "source",
+          "root": "test",
+          "className": "org.springframework.samples.petclinic.PetClinicIntegrationTests",
+          "line": 44,
+          "anchor": "// served from cache"
+        },
+        {
+          "type": "source",
+          "root": "test",
+          "className": "org.springframework.samples.petclinic.MySqlIntegrationTests",
+          "line": 59,
+          "anchor": "// served from cache"
+        },
+        {
+          "type": "source",
+          "root": "test",
+          "className": "org.springframework.samples.petclinic.PostgresIntegrationTests",
+          "line": 79,
+          "anchor": "// served from cache"
+        },
+        {
+          "type": "source",
+          "root": "main",
+          "className": "org.springframework.samples.petclinic.vet.VetRepository",
+          "line": 45,
+          "anchor": "@Cacheable(\"vets\")"
+        },
+        {
+          "type": "source",
+          "root": "main",
+          "className": "org.springframework.samples.petclinic.system.CacheConfiguration",
+          "line": 50,
+          "anchor": "setStatisticsEnabled(true)"
+        }
+      ],
+      "investigate": [
+        "Open the Test explorer and compare SQL lines per test: in the H2 integration class, findAll logs SQL only for the first call. That is indirect evidence, not an assertion."
+      ],
+      "impact": "Low",
+      "severity": "Minor",
+      "actionability": "Medium",
+      "ratingRationale": "A broken cache costs extra queries, not wrong results. Asserting on cache state needs a little test design."
+    },
+    {
+      "id": "M5",
+      "lens": "functional-correctness",
+      "kind": "Weakness",
+      "state": "Needs Attention",
+      "title": "Owner details HTTP tests verify status but not response content",
+      "statement": "ownerDetails() in the H2, MySQL and PostgreSQL integration classes requests /owners/1 and asserts only HTTP 200. Other tests in PetClinicIntegrationTests show the stronger pattern of also asserting body content.",
+      "implication": "The page could render the wrong owner, no pets, or an empty template and still pass. Against MySQL and PostgreSQL, these tests prove the page renders without a server error, not that it shows the right data.",
+      "policyRule": "Passing tests must not be described as proof of complete application correctness (Policy §5 Functional Correctness).",
+      "confidence": "High",
+      "references": [
+        {
+          "type": "source",
+          "root": "test",
+          "className": "org.springframework.samples.petclinic.PetClinicIntegrationTests",
+          "line": 51,
+          "anchor": "assertThat(result.getStatusCode()).isEqualTo(HttpStatus.OK);"
+        },
+        {
+          "type": "source",
+          "root": "test",
+          "className": "org.springframework.samples.petclinic.MySqlIntegrationTests",
+          "line": 66,
+          "anchor": "assertThat(result.getStatusCode()).isEqualTo(HttpStatus.OK);"
+        },
+        {
+          "type": "source",
+          "root": "test",
+          "className": "org.springframework.samples.petclinic.PostgresIntegrationTests",
+          "line": 86,
+          "anchor": "assertThat(result.getStatusCode()).isEqualTo(HttpStatus.OK);"
+        },
+        {
+          "type": "source",
+          "root": "test",
+          "className": "org.springframework.samples.petclinic.PetClinicIntegrationTests",
+          "line": 69,
+          "anchor": "assertThat(result.getBody()).contains(",
+          "note": "Counter-example: this test does assert body content."
+        }
+      ],
+      "investigate": [
+        "Decide which owner fields matter most to users and whether database-specific rendering, such as dates and encodings, is at risk."
+      ],
+      "impact": "Medium",
+      "severity": "Moderate",
+      "actionability": "High",
+      "ratingRationale": "Owner pages are a core user journey, and a wrong body would go unnoticed. Adding body assertions is a small change."
+    },
+    {
+      "id": "M6",
+      "lens": "functional-correctness",
+      "kind": "Weakness",
+      "state": "Needs Attention",
+      "title": "Docker-dependent tests can be skipped or aborted without failing the build",
+      "statement": "MySqlIntegrationTests is disabled when no Docker environment is found (disabledWithoutDocker = true). PostgresIntegrationTests aborts through a JUnit assumption in @BeforeAll. Surefire reports both outcomes as skipped, not failed.",
+      "implication": "On a machine or CI agent without Docker, the build stays green while MySQL and PostgreSQL compatibility goes untested. Look at the skipped count and the per-database results, not just 'build passed'.",
+      "policyRule": "Unexpected skipped tests require investigation (Policy §5 Functional Correctness). Missing evidence must never be interpreted as a passing result (Policy §3).",
+      "confidence": "High",
+      "references": [
+        {
+          "type": "source",
+          "root": "test",
+          "className": "org.springframework.samples.petclinic.MySqlIntegrationTests",
+          "line": 41,
+          "anchor": "disabledWithoutDocker = true"
+        },
+        {
+          "type": "source",
+          "root": "test",
+          "className": "org.springframework.samples.petclinic.PostgresIntegrationTests",
+          "line": 61,
+          "endLine": 64,
+          "anchor": "@BeforeAll"
+        },
+        {
+          "type": "source",
+          "root": "test",
+          "className": "org.springframework.samples.petclinic.PostgresIntegrationTests",
+          "line": 63,
+          "anchor": "assumeTrue(DockerClientFactory.instance().isDockerAvailable()"
+        }
+      ],
+      "investigate": [
+        "Check whether CI runs these tests with Docker available, and whether skipped database tests should fail the pipeline there."
+      ],
+      "impact": "High",
+      "severity": "Moderate",
+      "actionability": "High",
+      "ratingRationale": "Two supported databases could go untested while the build stays green. A CI check on skipped tests would close the gap."
+    },
+    {
+      "id": "M7",
+      "lens": "security",
+      "kind": "Weakness",
+      "state": "Needs Attention",
+      "reviewedOn": "2026-12-13",
+      "riskClass": "security",
+      "impact": "High",
+      "severity": "Major",
+      "actionability": "High",
+      "ratingRationale": "Unauthenticated management endpoints reveal internals and allow log levels to be changed. Not rated Critical: exploitability depends on where the application is deployed, which this review cannot see.",
+      "title": "All Actuator web endpoints are exposed in every profile, without authentication",
+      "statement": "application.properties sets management.endpoints.web.exposure.include=*. It is the base configuration, so it applies to every profile, not only to dev. pom.xml declares no Spring Security dependency, and the dashboard's loopback check covers only /engineering-reports, not /actuator.",
+      "implication": "Anyone who can reach the application port can read beans, mappings, environment property names, configuration and thread dumps, and can change log levels through the loggers endpoint. A comment in the file says not to do this in production, but nothing enforces it.",
+      "policyRule": "Findings require exploitability assessment or remediation: Needs Attention (Policy §5 Security).",
+      "confidence": "High",
+      "references": [
+        {
+          "type": "artifact",
+          "artifactId": "application-properties",
+          "path": "src/main/resources/application.properties",
+          "line": 21,
+          "anchor": "management.endpoints.web.exposure.include=*"
+        },
+        {
+          "type": "artifact",
+          "artifactId": "application-properties",
+          "path": "src/main/resources/application.properties",
+          "line": 20,
+          "anchor": "Don't do this in production",
+          "note": "The intended restriction is documented, not enforced."
+        }
+      ],
+      "investigate": [
+        "Decide which endpoints deployed environments need, then move the wildcard into the dev profile. This is an application change and is deliberately not made by the dashboard.",
+        "Check whether any deployment makes the application port reachable from outside."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,926 @@
+{
+  "description": "Educational supplement for the information icons. When an entry names a 'catalogue' section, the dashboard reads that section of docs/engineering/engineering-metrics-catalog.md at load time and shows it first, labelled as coming from the catalogue. Fields here add what the catalogue does not yet cover: interpretation, common mistakes and, for tools, history, purpose, industry usage and alternatives. No measured values belong in this file.",
+  "tools": {
+    "surefire": {
+      "title": "Maven Surefire",
+      "catalogue": "Test Failures and Errors",
+      "measures": "Runs the unit and integration tests in Maven's test phase and records each test class's outcome, durations, JVM properties and captured console output.",
+      "why": "It is the primary machine-readable record of whether the automated tests passed in a given build.",
+      "calculation": "Writes one TEST-<class>.xml per test class. Each holds tests, failures, errors, skipped and time attributes, plus a testcase element per test method.",
+      "interpretation": "Read failures (assertion did not hold) separately from errors (unexpected exception) and from skipped tests (disabled or aborted by an assumption).",
+      "mistakes": [
+        "Treating a green build as proof that every test ran: skipped tests do not fail the build.",
+        "Reading the suite 'time' as test time: it includes class setup such as Spring context and container startup.",
+        "Comparing durations across machines or JDKs without context."
+      ],
+      "limitations": [
+        "Records one run only, so flakiness is invisible unless reruns are configured.",
+        "The XML format is stable, but the console output inside it is not a contract."
+      ],
+      "investigate": [
+        "Open the per-class XML for stack traces and captured logs.",
+        "Correlate slow classes with their setup (fixture overhead)."
+      ],
+      "history": "Part of Apache Maven since the Maven 1/2 era (mid-2000s). Its XML format follows the Ant JUnit report format, which most CI servers can read.",
+      "purpose": "Run tests in an isolated, forked JVM during the build and fail the build on failures or errors.",
+      "industryUsage": "The default test runner for Maven projects. CI systems such as Jenkins, GitHub Actions reporters and GitLab ingest its XML.",
+      "alternatives": [
+        "Maven Failsafe (integration tests, verify phase)",
+        "Gradle Test task",
+        "JUnit Platform Console Launcher",
+        "Bazel test rules"
+      ],
+      "decisions": "Whether a build is fit to merge or release, and which failure to fix first."
+    },
+    "testcontainers": {
+      "title": "Testcontainers",
+      "measures": "Not a measurement tool. It starts throwaway Docker containers, such as databases, for tests and wires their connection details into the test.",
+      "why": "Lets integration tests run against the real database engine instead of an in-memory substitute, which surfaces SQL dialect, type and driver differences.",
+      "calculation": "Not applicable. The dashboard reads Testcontainers log lines (image created, startup duration) from the Surefire console output.",
+      "interpretation": "A passing Testcontainers test shows the code works against that engine and image version on the machine that ran it.",
+      "mistakes": [
+        "Assuming the image version in test code matches production.",
+        "Forgetting that Docker unavailability can disable the tests silently."
+      ],
+      "limitations": [
+        "Requires a Docker-compatible runtime.",
+        "Startup time adds to every run unless containers are reused."
+      ],
+      "investigate": [
+        "Check the declared image tags against production versions.",
+        "Check how CI provides Docker."
+      ],
+      "history": "Started in 2015 as an open-source Java library. AtomicJar was founded around it in 2021, and Docker, Inc. acquired AtomicJar in 2023. Ports now exist for many languages.",
+      "purpose": "Make integration tests self-contained and reproducible by starting their dependencies on demand.",
+      "industryUsage": "Widely used for database, message broker and cloud-emulator tests in JVM projects. Spring Boot supports it directly through @ServiceConnection.",
+      "alternatives": [
+        "Spring Boot Docker Compose support",
+        "Embedded databases (H2, HSQLDB)",
+        "Shared test databases",
+        "Zonky or embedded-postgres libraries"
+      ],
+      "decisions": "Which integration tests should run against a real service instead of an embedded substitute."
+    },
+    "spring-boot-docker-compose": {
+      "title": "Spring Boot Docker Compose support",
+      "measures": "Not a measurement tool. It starts the services in docker-compose.yml when the application or test starts, then derives connection properties from them.",
+      "why": "Reuses the same compose file developers use locally, so local and test infrastructure come from one definition.",
+      "calculation": "Not applicable. The dashboard reads Docker Compose lifecycle log lines (Creating, Started, Healthy) from the Surefire console output.",
+      "interpretation": "A passing test shows compatibility with the image version declared in docker-compose.yml, under that file's port and volume settings.",
+      "mistakes": [
+        "Assuming isolation: Compose uses fixed host ports and a shared project network.",
+        "Forgetting that the docker compose CLI must be installed."
+      ],
+      "limitations": [
+        "Skipped in tests by default; must be enabled explicitly.",
+        "Fixed ports can clash with services already running."
+      ],
+      "investigate": [
+        "Compare with Testcontainers for isolation and parallelism."
+      ],
+      "history": "Introduced in Spring Boot 3.1 (2023) to make docker-compose.yml a first-class development dependency.",
+      "purpose": "Remove manual 'docker compose up' steps and hand-written connection properties during development.",
+      "industryUsage": "Common in Spring Boot development setups. Less common in CI tests, where Testcontainers isolation is usually preferred.",
+      "alternatives": [
+        "Testcontainers",
+        "Manually started containers",
+        "Shared environments"
+      ],
+      "decisions": "Whether local development and tests should share one service definition."
+    },
+    "junit": {
+      "title": "JUnit Jupiter",
+      "measures": "The test framework that defines tests, assertions, assumptions and conditional execution, such as disabling tests when Docker is missing.",
+      "why": "Its semantics decide what counts as failed, errored, skipped or aborted.",
+      "calculation": "Not applicable.",
+      "interpretation": "A failed assumption aborts a test. Build tools report aborted tests as skipped.",
+      "mistakes": [
+        "Confusing aborted (assumption) with disabled (condition): both appear as 'skipped'."
+      ],
+      "limitations": [
+        "Assertions are only as strong as the developer wrote them."
+      ],
+      "investigate": [
+        "Look for assumeTrue, @Disabled* and @Enabled* annotations in test classes."
+      ],
+      "history": "JUnit was created by Kent Beck and Erich Gamma in the late 1990s. JUnit 5 (2017) introduced the JUnit Platform and the Jupiter programming model.",
+      "purpose": "A standard programming model for automated tests on the JVM.",
+      "industryUsage": "The dominant JVM test framework.",
+      "alternatives": [
+        "TestNG",
+        "Spock",
+        "Kotest"
+      ],
+      "decisions": "How to structure, tag and conditionally run tests."
+    },
+    "jacoco": {
+      "title": "JaCoCo",
+      "catalogue": "Branch Coverage",
+      "measures": "Which bytecode instructions, branches, lines and methods ran during tests, plus cyclomatic complexity per method.",
+      "why": "Shows code that no test exercises, and combined with complexity it shows risky untested decision logic.",
+      "calculation": "A Java agent instruments classes at load time and records execution probes in jacoco.exec. The report goal converts that into HTML, XML and CSV with covered and missed counters.",
+      "interpretation": "Coverage shows code that never ran during tests. It does not show that the code that ran was checked correctly.",
+      "mistakes": [
+        "Treating high coverage as proof of good tests.",
+        "Chasing an application-wide percentage instead of critical paths.",
+        "Ignoring generated or infrastructure code that inflates or deflates totals."
+      ],
+      "limitations": [
+        "Assertion quality is not measured.",
+        "Exception handlers are not counted as branches."
+      ],
+      "investigate": [
+        "Start with classes that combine high complexity and missed branches."
+      ],
+      "history": "Created in 2009 by the EclEmma team as the successor to EMMA. It is maintained by Mountainminds and contributors.",
+      "purpose": "Free, agent-based code coverage for the JVM.",
+      "industryUsage": "The de facto JVM coverage tool. SonarQube, Codecov and CI plugins consume its XML.",
+      "alternatives": [
+        "IntelliJ coverage agent",
+        "OpenClover",
+        "Cobertura (legacy)"
+      ],
+      "decisions": "Where to add tests next, and whether a coverage gate would be meaningful."
+    },
+    "checkstyle": {
+      "title": "Checkstyle",
+      "catalogue": "Checkstyle Violations",
+      "measures": "Violations of a configured set of coding-convention rules in source files.",
+      "why": "Consistent code reduces review effort. Some rules also catch risky constructs.",
+      "calculation": "Parses each source file and applies every module in the active ruleset. Each violation records file, line, severity and rule.",
+      "interpretation": "Only meaningful relative to the ruleset that produced the report. Check which configuration was used before reading the counts.",
+      "mistakes": [
+        "Reading a report produced with a generic ruleset, such as Sun or Google, as if it were the project's enforced standard.",
+        "Equating cosmetic violations with defects."
+      ],
+      "limitations": [
+        "Style rules say little about correctness or design."
+      ],
+      "investigate": [
+        "In the Report Library, check the ruleset named beside each Checkstyle entry before reading its count."
+      ],
+      "history": "Started in 2001. It is one of the oldest Java static analysis tools still in active development.",
+      "purpose": "Enforce coding conventions automatically.",
+      "industryUsage": "Common in Java builds, often alongside a formatter and other analysers.",
+      "alternatives": [
+        "PMD",
+        "SpotBugs (bug patterns)",
+        "Error Prone",
+        "SonarQube",
+        "Formatter-only enforcement"
+      ],
+      "decisions": "Which conventions to enforce automatically, and which rules to drop as noise."
+    },
+    "spring-javaformat": {
+      "title": "Spring JavaFormat",
+      "catalogue": "Formatting Compliance",
+      "measures": "Whether Java sources match the Spring team's formatting conventions.",
+      "why": "Removes formatting debates and noise from reviews.",
+      "calculation": "The validate goal reformats sources in memory and fails the build if any file would change. It persists no report.",
+      "interpretation": "A successful Maven build after the validate phase implies compliance at that moment. There is no artifact to prove it afterwards.",
+      "mistakes": [
+        "Assuming compliance from an old build.",
+        "Treating formatting as a quality signal beyond consistency."
+      ],
+      "limitations": [
+        "No machine-readable output, so the dashboard cannot assess it."
+      ],
+      "investigate": [
+        "Run the validate goal locally when you need current evidence."
+      ],
+      "history": "Created by the Spring team (around 2018) to apply one consistent format across Spring projects.",
+      "purpose": "Opinionated formatting with build enforcement and IDE plugins.",
+      "industryUsage": "Used across Spring projects and by teams that follow Spring conventions.",
+      "alternatives": [
+        "google-java-format",
+        "Palantir Java Format",
+        "Spotless (formatter orchestration)",
+        "IDE formatter profiles"
+      ],
+      "decisions": "Whether formatting should fail the build instead of being discussed in review."
+    },
+    "maven-site": {
+      "title": "Maven Site",
+      "measures": "Not a metric. It is a generated website that aggregates project information and the reports configured for the build.",
+      "why": "One place to browse project metadata, dependencies and reports.",
+      "calculation": "The site plugin renders the project-info reports and any configured reporting plugins into target/site.",
+      "interpretation": "It shows what was configured to be reported when it was built.",
+      "mistakes": [
+        "Trusting the in-page 'Last Published' date: here it is pinned to project.build.outputTimestamp for reproducible builds. File modification time is the real freshness signal."
+      ],
+      "limitations": [
+        "Static snapshot. It can be stale relative to the code."
+      ],
+      "investigate": [
+        "Check file timestamps in the Metadata section."
+      ],
+      "history": "Part of Maven 2 (2005), designed to publish a project's documentation from its POM.",
+      "purpose": "Publish project documentation and reports.",
+      "industryUsage": "Common in open-source Apache-style projects, less common in product teams.",
+      "alternatives": [
+        "CI report publishing",
+        "SonarQube dashboards",
+        "Static documentation sites"
+      ],
+      "decisions": "Which project reports are worth publishing for the team."
+    },
+    "maven-project-info-reports": {
+      "title": "Maven dependency reports",
+      "catalogue": "Dependency Health",
+      "measures": "The direct and transitive dependency tree, managed versions, licences and plugins.",
+      "why": "Supports supply-chain visibility and conflict analysis.",
+      "calculation": "Resolves the project's dependency graph and renders it as HTML.",
+      "interpretation": "An inventory, not a judgement. Look for unexpected transitive dependencies and version overrides.",
+      "mistakes": [
+        "Judging quality by dependency count."
+      ],
+      "limitations": [
+        "No vulnerability or usage analysis. dependency:analyze is a separate goal and has not been run."
+      ],
+      "investigate": [
+        "Check dependency-management for overridden versions."
+      ],
+      "history": "The project-info-reports plugin has shipped with Maven since Maven 2.",
+      "purpose": "Standard project information pages.",
+      "industryUsage": "Used for audits and open-source project sites.",
+      "alternatives": [
+        "mvn dependency:tree",
+        "Gradle dependencies task",
+        "SBOM tooling"
+      ],
+      "decisions": "Which dependencies to upgrade, exclude or remove."
+    },
+    "cyclonedx": {
+      "title": "CycloneDX SBOM",
+      "catalogue": "Software Bill of Materials",
+      "measures": "An inventory of every component (with version, licence and package URL) included in the build.",
+      "why": "A prerequisite for vulnerability matching, licence compliance and incident response.",
+      "calculation": "The CycloneDX Maven plugin walks the resolved dependency graph and writes bom.json and bom.xml. Spring Boot also serves the SBOM through Actuator.",
+      "interpretation": "Shows what is in the build. It says nothing about whether any of it is vulnerable.",
+      "mistakes": [
+        "Reading an empty 'vulnerabilities' section as 'no vulnerabilities': no scan has been performed."
+      ],
+      "limitations": [
+        "An inventory, not a security verdict."
+      ],
+      "investigate": [
+        "Feed the SBOM to a vulnerability scanner (a future phase)."
+      ],
+      "history": "An OWASP project started in 2017. It was standardised by Ecma International as ECMA-424 in 2024.",
+      "purpose": "A standard, machine-readable bill of materials.",
+      "industryUsage": "Increasingly required by procurement and regulators. Consumed by Dependency-Track and similar tools.",
+      "alternatives": [
+        "SPDX",
+        "Syft-generated SBOMs"
+      ],
+      "decisions": "What to scan for vulnerabilities and licence issues, and what is affected when a new CVE appears."
+    },
+    "actuator": {
+      "title": "Spring Boot Actuator",
+      "measures": "Operational endpoints that expose health, metrics, configuration and internal structure of the running application.",
+      "why": "Gives direct visibility into the live JVM and the Spring context.",
+      "calculation": "Each endpoint reads live state from the application context or the Micrometer registry on request.",
+      "interpretation": "Values reflect this process at this moment. On a local, idle application they describe the environment, not production behaviour.",
+      "mistakes": [
+        "Judging performance or reliability from an idle local instance.",
+        "Exposing all endpoints outside development."
+      ],
+      "limitations": [
+        "No history. Every request is a fresh snapshot."
+      ],
+      "investigate": [
+        "Check which endpoints are exposed: here, management.endpoints.web.exposure.include=* for development."
+      ],
+      "history": "Shipped with Spring Boot 1.0 (2014). Metrics moved to Micrometer in Spring Boot 2.0 (2018).",
+      "purpose": "Production-ready operational insight for Spring applications.",
+      "industryUsage": "Standard in Spring Boot services, usually with only health, info and metrics exposed and secured.",
+      "alternatives": [
+        "JMX",
+        "Prometheus exporters",
+        "OpenTelemetry agents",
+        "APM agents"
+      ],
+      "decisions": "Which endpoints to expose in each environment, and who may reach them."
+    },
+    "actuator-health": {
+      "title": "Actuator health endpoint",
+      "catalogue": "Application Health",
+      "measures": "The aggregated status of the configured health indicators (database, disk space and others).",
+      "why": "The first signal used by orchestrators and load balancers.",
+      "calculation": "Each indicator reports UP, DOWN, OUT_OF_SERVICE or UNKNOWN, and a status aggregator combines them.",
+      "interpretation": "UP means the indicators passed just now. It says nothing about correctness or behaviour under load.",
+      "mistakes": [
+        "Equating UP with 'reliable'."
+      ],
+      "limitations": [
+        "A point-in-time result."
+      ],
+      "investigate": [
+        "Check which indicators contribute."
+      ],
+      "history": "Part of Actuator since Spring Boot 1.0.",
+      "purpose": "Liveness and readiness signals.",
+      "industryUsage": "Kubernetes probes, load-balancer checks.",
+      "alternatives": [
+        "Custom health endpoints",
+        "Synthetic monitoring"
+      ],
+      "decisions": "Which checks should gate readiness, liveness and deployment."
+    },
+    "actuator-info": {
+      "title": "Actuator info endpoint",
+      "measures": "Build information (from build-info.properties) and git information (from git.properties) of the running application.",
+      "why": "Identifies exactly which build and commit is running.",
+      "calculation": "Info contributors read the generated properties files on the classpath.",
+      "interpretation": "Compare this commit with the commit recorded in the reports to judge their freshness.",
+      "mistakes": [
+        "Assuming build.time is real: here it is pinned for reproducible builds."
+      ],
+      "limitations": [
+        "Shows nothing about uncommitted changes made after the build."
+      ],
+      "investigate": [
+        "Compare with the git.commit.id property in the Surefire XML."
+      ],
+      "history": "Part of Actuator since Spring Boot 1.0.",
+      "purpose": "Self-describing deployments.",
+      "industryUsage": "Release verification and support.",
+      "alternatives": [
+        "Manifest attributes",
+        "Image labels"
+      ],
+      "decisions": "Which build to compare the evidence with."
+    },
+    "micrometer-jvm": {
+      "title": "JVM metrics (Micrometer)",
+      "catalogue": "JVM Memory",
+      "measures": "Heap and non-heap memory, garbage collection, threads and class loading of this JVM.",
+      "why": "Shows memory pressure and resource problems.",
+      "calculation": "Micrometer binders read the JVM's MXBeans on each request.",
+      "interpretation": "A single value is context, not a diagnosis.",
+      "mistakes": [
+        "Diagnosing a leak from one snapshot."
+      ],
+      "limitations": [
+        "No history without an external metrics store."
+      ],
+      "investigate": [
+        "Watch trends under representative load (a future phase)."
+      ],
+      "history": "Micrometer was introduced with Spring Boot 2.0 (2018) as a vendor-neutral metrics facade.",
+      "purpose": "Dimensional metrics that can be exported to many monitoring systems.",
+      "industryUsage": "The standard metrics layer in Spring applications.",
+      "alternatives": [
+        "JMX directly",
+        "Java Flight Recorder",
+        "OpenTelemetry metrics"
+      ],
+      "decisions": "Whether memory or garbage collection deserves profiling under load."
+    },
+    "micrometer-http": {
+      "title": "HTTP server request metrics",
+      "catalogue": "HTTP Error Rate",
+      "measures": "Count, total time and maximum duration of handled HTTP requests, tagged by URI, method, status and outcome.",
+      "why": "The basis for error rate and latency.",
+      "calculation": "A servlet filter times every request and records it in a timer.",
+      "interpretation": "Meaningful only with representative traffic. Locally, most requests are your own clicks and Actuator calls.",
+      "mistakes": [
+        "Computing an error rate from a handful of local requests.",
+        "Expecting percentiles: they require histogram configuration, which is not enabled here."
+      ],
+      "limitations": [
+        "No percentiles unless configured."
+      ],
+      "investigate": [
+        "Configure percentile histograms and run a representative workload (a future phase)."
+      ],
+      "history": "Part of Spring Boot's Micrometer instrumentation since 2.0.",
+      "purpose": "Request-level observability.",
+      "industryUsage": "Usually exported to Prometheus or Datadog and graphed there.",
+      "alternatives": [
+        "Access logs",
+        "APM agents",
+        "OpenTelemetry tracing"
+      ],
+      "decisions": "Which endpoints need a latency objective or an error investigation."
+    },
+    "hikaricp": {
+      "title": "HikariCP connection pool metrics",
+      "catalogue": "Connection Pool Saturation",
+      "measures": "Active, idle, pending, maximum and minimum connections, plus acquisition and usage times of the JDBC pool.",
+      "why": "Pool exhaustion turns into latency and request failures.",
+      "calculation": "HikariCP publishes pool state through Micrometer.",
+      "interpretation": "Pending connections greater than 0 under load means contention. At idle, the values only describe configuration.",
+      "mistakes": [
+        "Judging pool sizing on an idle application."
+      ],
+      "limitations": [
+        "Needs a workload."
+      ],
+      "investigate": [
+        "Observe under load testing (a future phase)."
+      ],
+      "history": "Created around 2013 with a focus on speed and correctness. It has been Spring Boot's default pool since 2.0.",
+      "purpose": "A fast, reliable JDBC connection pool.",
+      "industryUsage": "The most common JDBC pool on the JVM.",
+      "alternatives": [
+        "Tomcat JDBC pool",
+        "Apache DBCP2",
+        "c3p0"
+      ],
+      "decisions": "Whether pool size or slow transactions need attention under load."
+    },
+    "actuator-threaddump": {
+      "title": "Thread dump",
+      "catalogue": "CPU and Threads",
+      "measures": "A snapshot of every JVM thread with its state and stack.",
+      "why": "Finds deadlocks, blocked threads and pool saturation.",
+      "calculation": "Taken from ThreadMXBean at request time.",
+      "interpretation": "Look for BLOCKED threads and repeated stacks. Take several dumps a few seconds apart.",
+      "mistakes": [
+        "Concluding anything from a single dump of an idle application."
+      ],
+      "limitations": [
+        "Snapshot only."
+      ],
+      "investigate": [
+        "Compare several dumps under load."
+      ],
+      "history": "Thread dumps are a long-standing JVM facility (jstack, kill -3). Actuator exposes them over HTTP.",
+      "purpose": "Concurrency diagnosis.",
+      "industryUsage": "Incident response.",
+      "alternatives": [
+        "jstack",
+        "jcmd Thread.print",
+        "Java Flight Recorder"
+      ],
+      "decisions": "Whether threads are blocked, and on which lock or resource."
+    },
+    "actuator-beans": {
+      "title": "Spring beans",
+      "catalogue": "Spring Component Inventory",
+      "measures": "Every bean in the application context, with type, scope and dependencies.",
+      "why": "Explains how dependency injection wired the application.",
+      "calculation": "Read from the live ApplicationContext.",
+      "interpretation": "An inventory for understanding, not a quality metric.",
+      "mistakes": [
+        "Inferring architecture quality from bean counts (policy §5 forbids it)."
+      ],
+      "limitations": [
+        "Shows runtime wiring, not intended architecture."
+      ],
+      "investigate": [
+        "Follow dependencies of application beans to check layering."
+      ],
+      "history": "Part of Actuator since Spring Boot 1.0.",
+      "purpose": "Context introspection.",
+      "industryUsage": "Debugging auto-configuration and wiring.",
+      "alternatives": [
+        "IDE Spring tooling",
+        "ApplicationContext inspection in tests"
+      ],
+      "decisions": "Where wiring is unexpected, for example duplicate or missing beans."
+    },
+    "actuator-mappings": {
+      "title": "Request mappings",
+      "catalogue": "Spring Component Inventory",
+      "measures": "Every HTTP route and the handler that serves it.",
+      "why": "Shows the application's actual HTTP surface.",
+      "calculation": "Read from the registered handler mappings.",
+      "interpretation": "Useful for surface review and for checking which routes tests exercise.",
+      "mistakes": [
+        "Assuming unmapped means unreachable: static resources and error handling also serve requests."
+      ],
+      "limitations": [
+        "Inventory only."
+      ],
+      "investigate": [
+        "Compare against the controllers covered by web tests."
+      ],
+      "history": "Part of Actuator since Spring Boot 1.0.",
+      "purpose": "Routing introspection.",
+      "industryUsage": "Debugging and API surface audits.",
+      "alternatives": [
+        "OpenAPI generation",
+        "IDE endpoint views"
+      ],
+      "decisions": "Which routes exist, and which of them need access control or tests."
+    },
+    "actuator-conditions": {
+      "title": "Auto-configuration conditions",
+      "catalogue": "Spring Component Inventory",
+      "measures": "Which auto-configurations matched or did not, and why.",
+      "why": "Explains why a feature is or is not active.",
+      "calculation": "Taken from the condition evaluation report built at startup.",
+      "interpretation": "Use it to answer 'why is X configured?'.",
+      "mistakes": [
+        "Reading unmatched conditions as problems: most are expected."
+      ],
+      "limitations": [
+        "Startup snapshot."
+      ],
+      "investigate": [
+        "Search for a specific auto-configuration."
+      ],
+      "history": "Part of Actuator since Spring Boot 1.x.",
+      "purpose": "Explain auto-configuration decisions.",
+      "industryUsage": "Debugging configuration.",
+      "alternatives": [
+        "--debug startup report"
+      ],
+      "decisions": "Why an auto-configuration did or did not apply, and what to override."
+    },
+    "actuator-caches": {
+      "title": "Caches",
+      "catalogue": "Spring Component Inventory",
+      "measures": "The caches registered with the CacheManager.",
+      "why": "Confirms that caches exist. It says nothing about whether they are effective.",
+      "calculation": "Read from the CacheManager.",
+      "interpretation": "Presence only. Hit rates would need cache metrics, which are not exported here.",
+      "mistakes": [
+        "Assuming a listed cache is used or effective."
+      ],
+      "limitations": [
+        "No statistics."
+      ],
+      "investigate": [
+        "See manual finding M4 on cache verification."
+      ],
+      "history": "Part of Actuator since Spring Boot 2.1.",
+      "purpose": "Cache introspection and eviction.",
+      "industryUsage": "Debugging caching.",
+      "alternatives": [
+        "JCache JMX statistics",
+        "Micrometer cache metrics"
+      ],
+      "decisions": "Which caches exist, and which need size limits or metrics."
+    },
+    "actuator-configprops": {
+      "title": "Configuration properties",
+      "measures": "Bound @ConfigurationProperties beans and their values, with sensitive values masked by default.",
+      "why": "Shows the effective configuration.",
+      "calculation": "Read from the bound configuration beans.",
+      "interpretation": "Use it to confirm effective settings such as pool size and cache configuration.",
+      "mistakes": [
+        "Assuming unmasked values are safe to expose outside development."
+      ],
+      "limitations": [
+        "Shows @ConfigurationProperties only; the env endpoint shows everything else."
+      ],
+      "investigate": [
+        "Check datasource and JPA settings."
+      ],
+      "history": "Part of Actuator since Spring Boot 1.x.",
+      "purpose": "Configuration introspection.",
+      "industryUsage": "Debugging configuration.",
+      "alternatives": [
+        "env endpoint",
+        "Startup logs"
+      ],
+      "decisions": "Which configuration differs from the default, and whether it should."
+    }
+  },
+  "metrics": {
+    "tests.total": {
+      "title": "Total tests",
+      "catalogue": "Test Failures and Errors",
+      "measures": "Number of test methods recorded across all Surefire test classes.",
+      "calculation": "Sum of the testsuite 'tests' attributes across every TEST-*.xml.",
+      "interpretation": "Context for every other test metric. A sudden drop usually means tests were excluded or not discovered.",
+      "mistakes": [
+        "Treating more tests as better tests."
+      ],
+      "investigate": [
+        "Compare with the number of test classes in the source tree."
+      ],
+      "decisions": "Whether the suite is large enough to be informative at all. It is not a target to maximise."
+    },
+    "tests.passed": {
+      "title": "Passed tests",
+      "catalogue": "Test Failures and Errors",
+      "measures": "Tests that ran and met every assertion.",
+      "calculation": "Total − failures − errors − skipped, using Surefire's counting. The dashboard cross-checks this against the per-test results.",
+      "interpretation": "Confidence only in the behaviour these tests exercise and assert.",
+      "mistakes": [
+        "Reading 'passed' as 'correct': assertion-free tests pass too (see manual finding M3)."
+      ],
+      "decisions": "Whether the exercised behaviour still works after a change."
+    },
+    "tests.failed": {
+      "title": "Failed tests",
+      "catalogue": "Test Failures and Errors",
+      "measures": "Tests whose assertions did not hold.",
+      "calculation": "Sum of the testsuite 'failures' attributes.",
+      "interpretation": "Any unexplained failure makes functional correctness Poor (policy §5).",
+      "mistakes": [
+        "Ignoring a 'known' failure."
+      ],
+      "decisions": "Whether to block a merge, and which behaviour to repair first."
+    },
+    "tests.errors": {
+      "title": "Test errors",
+      "catalogue": "Test Failures and Errors",
+      "measures": "Tests that threw an unexpected exception, including setup failures such as a context that would not start.",
+      "calculation": "Sum of the testsuite 'errors' attributes.",
+      "interpretation": "Often environmental (Docker, ports) rather than a logic defect, but treated as seriously as failures.",
+      "mistakes": [
+        "Dismissing errors as 'infrastructure'."
+      ],
+      "decisions": "Whether to fix the test environment before interpreting the results."
+    },
+    "tests.skipped": {
+      "title": "Skipped tests",
+      "catalogue": "Test Failures and Errors",
+      "measures": "Tests that did not run: disabled by a condition, or aborted by a failed assumption.",
+      "calculation": "Sum of the testsuite 'skipped' attributes.",
+      "interpretation": "Skipped tests silently reduce what a green build proves. In this project, Docker-dependent database tests are the main candidates.",
+      "mistakes": [
+        "Assuming 0 skipped tests is guaranteed: it depends on the machine that ran the build."
+      ],
+      "decisions": "Whether a skipped test should be repaired, removed or made mandatory in CI."
+    },
+    "tests.passRate": {
+      "title": "Pass rate",
+      "catalogue": "Test Failures and Errors",
+      "measures": "Share of executed tests that passed.",
+      "calculation": "Passed ÷ (total − skipped) × 100. Skipped tests are excluded because they did not execute; they are reported separately.",
+      "interpretation": "Anything below 100% means at least one failure or error, which policy §5 treats as Poor.",
+      "mistakes": [
+        "Including skipped tests in the denominator, or excluding them silently. Both hide information.",
+        "Treating 100% as proof of correctness."
+      ],
+      "decisions": "Whether a build can proceed. Anything below 100% needs an explanation, not a tolerance."
+    },
+    "tests.classification": {
+      "title": "Unit / integration / unclassified",
+      "measures": "How many test classes and methods fall into each category, using the explicit rules in config/testing-lens.json.",
+      "why": "The balance between fast isolated tests and slower integrated tests shapes feedback speed and the kinds of defects caught.",
+      "calculation": "Each test class's source is scanned for annotations and patterns. The first matching rule assigns a style, and the style determines the unit or integration category. In classes that make real HTTP calls, each method is checked separately. Needing Docker is a separate tag, not a style.",
+      "interpretation": "Rules are a convention, not a universal truth. For example, @WebMvcTest is counted as integration (web slice) because it starts a Spring context.",
+      "mistakes": [
+        "Assuming 'unit' means 'mock everything', or that a class name ending in 'Tests' says anything about its scope.",
+        "Judging quality by the ratio alone. The policy defines no target, so no judgement is made."
+      ],
+      "limitations": [
+        "Classification uses source text only and does not follow inherited annotations or meta-annotations."
+      ],
+      "investigate": [
+        "Open the Test mix topic to see which rule matched each class."
+      ],
+      "decisions": "Where the next test belongs: a fast unit test or a wider integration test."
+    },
+    "tests.duration": {
+      "title": "Test execution duration",
+      "measures": "Time Surefire attributed to each test class and test method.",
+      "why": "Slow feedback discourages running tests. Setup costs such as containers and Spring contexts usually dominate.",
+      "calculation": "Total = sum of testsuite 'time' attributes. Classes ran sequentially in one forked JVM, so this approximates test-phase time. Wall-clock time and the Maven overhead outside test execution are not recorded.",
+      "interpretation": "Compare suite time with the sum of method times to see where time goes.",
+      "mistakes": [
+        "Comparing durations from different machines, JDKs or cache states (first image pulls are slow)."
+      ],
+      "limitations": [
+        "Single run, no variance."
+      ],
+      "investigate": [
+        "See fixture overhead and container startup."
+      ],
+      "decisions": "Whether to spend effort on faster feedback, and where."
+    },
+    "tests.fixtureOverhead": {
+      "title": "Fixture overhead",
+      "measures": "Time spent in a test class outside its test methods: class setup, Spring context startup, container start and image pulls.",
+      "calculation": "Suite time − sum of test method times, per class.",
+      "interpretation": "A large overhead next to tiny method times means the class is dominated by setup. Typical for container-based tests on a cold machine.",
+      "mistakes": [
+        "Optimising test methods when the cost is in setup."
+      ],
+      "limitations": [
+        "Includes one-off costs such as first-time image pulls."
+      ],
+      "investigate": [
+        "Check container startup and Spring context startup in the logs."
+      ],
+      "why": "Setup cost is paid on every run and often dominates feedback time, yet it is invisible if you only look at test method times.",
+      "decisions": "Whether to share Spring contexts or containers instead of optimising test methods."
+    },
+    "tests.slowestClasses": {
+      "title": "Slowest test classes",
+      "measures": "Test classes ranked by Surefire suite time.",
+      "calculation": "Sorted descending by testsuite 'time'.",
+      "interpretation": "Where to look first to speed up feedback.",
+      "mistakes": [
+        "Blaming the class when shared context startup happened to be charged to it: Spring caches contexts across classes."
+      ],
+      "why": "A few slow classes usually account for most of the test phase, so they are where speed-ups pay off.",
+      "limitations": [
+        "Single run on one machine; first runs include image pulls.",
+        "Spring context caching can shift startup cost to whichever class runs first."
+      ],
+      "investigate": [
+        "Compare suite time with method time (overhead column).",
+        "Check whether slow classes could share a cached Spring context or reuse containers."
+      ],
+      "decisions": "Which class to optimise, split or run in a separate stage."
+    },
+    "tests.slowestTests": {
+      "title": "Slowest individual tests",
+      "measures": "Test methods ranked by Surefire testcase time.",
+      "calculation": "Sorted descending by testcase 'time'.",
+      "interpretation": "Method time excludes class-level setup, so slow methods point at the test's own work.",
+      "mistakes": [
+        "Reading tiny method times as 'fast tests' when the class overhead is large."
+      ],
+      "why": "Slow individual tests point at expensive work inside the test itself, such as I/O, sleeps or large fixtures.",
+      "limitations": [
+        "Single run; timer resolution and JIT warm-up affect very short tests."
+      ],
+      "investigate": [
+        "Open the test method and look for waits, network calls or heavy data setup."
+      ],
+      "decisions": "Which individual test to simplify."
+    },
+    "tests.externalDatabase": {
+      "title": "External database integration results",
+      "measures": "Outcome of the test classes that run against real MySQL and PostgreSQL engines.",
+      "why": "H2 is the default test database. These classes are the only evidence of behaviour on the production-like engines.",
+      "calculation": "Test classes are matched to a database by their @ActiveProfiles value (config/testing-lens.json), then their Surefire counts are summed.",
+      "interpretation": "Passed means the exercised paths work on that engine and image version. Skipped means compatibility was not checked in this run.",
+      "mistakes": [
+        "Assuming database compatibility from H2 results.",
+        "Ignoring that these classes can be skipped without failing the build."
+      ],
+      "limitations": [
+        "These classes contain very few tests, some with weak assertions (manual findings M3 and M5)."
+      ],
+      "investigate": [
+        "Check which behaviours these tests actually assert (see manual findings M3 and M5).",
+        "Compare the test database image versions with production."
+      ],
+      "decisions": "Whether support for a database can be claimed for this build."
+    },
+    "tests.provisioning": {
+      "title": "Database provisioning mechanism",
+      "measures": "How each external database is started for tests.",
+      "calculation": "Source-scan rules in config/testing-lens.json (for example @Testcontainers + @Container, or spring.docker.compose properties).",
+      "interpretation": "Testcontainers gives isolated random ports. Compose reuses docker-compose.yml with fixed ports.",
+      "mistakes": [
+        "Assuming both databases are provisioned the same way."
+      ],
+      "limitations": [
+        "Pattern-based source scan, not runtime introspection."
+      ],
+      "why": "How infrastructure is provisioned decides isolation, port conflicts, CI requirements and how faithfully tests mirror production.",
+      "investigate": [
+        "Check the cited source lines and docker-compose.yml.",
+        "Decide whether both databases should use the same mechanism."
+      ],
+      "decisions": "Whether database tests are isolated and reproducible enough for CI."
+    },
+    "tests.containerImages": {
+      "title": "Container image versions",
+      "measures": "Image tags declared in test code or docker-compose.yml, and the images actually created according to the test logs.",
+      "calculation": "Declared: regular expressions over source and docker-compose.yml. Observed: Testcontainers 'Creating container for image' log lines.",
+      "interpretation": "A difference between declared and observed images means configuration was overridden, for example by image substitution.",
+      "mistakes": [
+        "Assuming test images match production database versions."
+      ],
+      "limitations": [
+        "Docker Compose logs do not name the image, so it is taken from docker-compose.yml."
+      ],
+      "why": "Database behaviour differs between major versions. Tests only prove compatibility with the version they actually ran.",
+      "investigate": [
+        "Compare declared tags with production versions and with each other (test code versus docker-compose.yml)."
+      ],
+      "decisions": "Whether tests use the database version that runs in production."
+    },
+    "tests.dockerSkipConditions": {
+      "title": "Docker-dependent skip conditions",
+      "measures": "Code that disables or aborts tests when Docker is unavailable.",
+      "calculation": "Source-scan rules in config/testing-lens.json, with line numbers.",
+      "interpretation": "Each condition is a path by which a green build can omit tests. Check it against the skipped count from the same run.",
+      "mistakes": [
+        "Reading 0 skipped on one machine as a property of the build everywhere."
+      ],
+      "why": "These conditions decide whether a green build includes or silently omits the real-database tests.",
+      "limitations": [
+        "A pattern-based scan only finds the forms listed in config/testing-lens.json."
+      ],
+      "investigate": [
+        "Check whether CI has Docker available.",
+        "Consider failing CI when these tests are skipped (a later decision, not made here)."
+      ],
+      "decisions": "Whether CI should fail when Docker-dependent tests are skipped."
+    },
+    "tests.containerStartup": {
+      "title": "Container and context startup (log-derived)",
+      "measures": "Startup durations reported in the captured test logs: Testcontainers container start, Docker Compose create-to-healthy, image pulls and Spring context start.",
+      "calculation": "Parsed from log lines in the Surefire XML. Compose durations are the difference between timestamps of the 'Creating' and 'Healthy' (or 'Started') lines.",
+      "interpretation": "Indicates where fixture overhead comes from. First runs include image pulls.",
+      "mistakes": [
+        "Treating these as stable benchmarks: they come from one run on one machine."
+      ],
+      "limitations": [
+        "Log formats are not a contract, so confidence is Low.",
+        "Absent when logging is quiet or output is not captured."
+      ],
+      "why": "Container and context startup are usually the largest part of integration test time.",
+      "investigate": [
+        "Compare runs with warm and cold image caches.",
+        "Consider container reuse or shared contexts if startup dominates."
+      ],
+      "decisions": "Whether reusing containers would shorten the build noticeably."
+    },
+    "tests.sqlStatements": {
+      "title": "SQL statements logged (partial)",
+      "catalogue": "Query Efficiency",
+      "measures": "Count of Hibernate SQL log lines captured per test, only where SQL debug logging was enabled.",
+      "calculation": "Count of 'org.hibernate.SQL' lines in each test's captured console output.",
+      "interpretation": "Partial evidence of query counts for the classes that enable SQL logging. Silence elsewhere means 'not logged', not 'no queries'.",
+      "mistakes": [
+        "Reading 0 as 'no queries' in classes without SQL logging.",
+        "Treating log lines as an exact query count: batching and logging configuration affect it."
+      ],
+      "limitations": [
+        "Not a substitute for Hibernate statistics or datasource proxies."
+      ],
+      "why": "Query counts per request or test reveal N+1 patterns and confirm whether caching avoids database round trips.",
+      "investigate": [
+        "Compare the counts for the first and second findAll() calls in classes that log SQL.",
+        "Enable Hibernate statistics in a later phase for exact counts."
+      ],
+      "decisions": "Which code paths deserve a query-count assertion."
+    },
+    "tests.mutationScore": {
+      "title": "Mutation score",
+      "catalogue": "Mutation Score",
+      "measures": "Share of injected code changes (mutants) that the tests detect.",
+      "calculation": "Killed mutants ÷ (total mutants − equivalent or excluded) × 100, using the tool's counting rules.",
+      "interpretation": "The closest automated signal for assertion strength. It would quantify weaknesses like manual finding M3.",
+      "mistakes": [
+        "Comparing scores across different mutator sets."
+      ],
+      "limitations": [
+        "Not measurable: no mutation testing tool is configured, and introducing one is out of scope."
+      ],
+      "investigate": [
+        "Introduce mutation testing in a later phase, starting with the domain and controller packages."
+      ],
+      "decisions": "Which tests need stronger assertions, not just more coverage."
+    },
+    "tests.flakyRate": {
+      "title": "Flaky test rate",
+      "measures": "Share of tests that both pass and fail on the same code.",
+      "calculation": "Needs repeated runs or Surefire reruns (rerunFailingTestsCount), which record flakyFailure and flakyError elements.",
+      "interpretation": "Flaky tests erode trust in every other test result.",
+      "mistakes": [
+        "Reading flakes='0' in a single run without reruns as 'not flaky'."
+      ],
+      "limitations": [
+        "Not measurable from one run without reruns."
+      ],
+      "why": "A flaky suite trains people to ignore failures, which hides real regressions.",
+      "investigate": [
+        "Configure reruns or repeated CI runs, and keep results over time (out of scope now)."
+      ],
+      "decisions": "Which tests to stabilise or quarantine."
+    },
+    "tests.cacheEffectiveness": {
+      "title": "Cache effectiveness",
+      "measures": "Whether caches actually serve repeated requests (hit ratio) and whether tests verify it.",
+      "calculation": "Would need cache hit and miss metrics or test assertions on cache state or query counts.",
+      "interpretation": "Caching changes behaviour and freshness, so it deserves explicit verification.",
+      "mistakes": [
+        "Trusting a '// served from cache' comment."
+      ],
+      "limitations": [
+        "Not measurable: no cache metrics are exported and no test asserts on the cache (manual finding M4)."
+      ],
+      "why": "A broken cache is invisible to correctness tests but changes latency and database load.",
+      "investigate": [
+        "See manual finding M4.",
+        "A future test could assert on JCache statistics or on query counts across repeated calls."
+      ],
+      "decisions": "Whether a cache earns its complexity, or should be removed or resized."
+    },
+    "evidence.freshness": {
+      "title": "Evidence freshness",
+      "measures": "Whether the build reports describe the code that exists now.",
+      "calculation": "Compares the commit recorded in the Surefire XML with the commit of the running application, checks git.dirty, and compares the modification time of every Java source file with the time of the test run.",
+      "interpretation": "Current: same commit and no source file changed since the run. Partial: same commit, but main code changed or test classes were added. Stale: a different commit, or an executed test class changed. Unknown: the commit or the source list is unavailable.",
+      "mistakes": [
+        "Assuming a matching commit means the evidence is current: uncommitted changes do not alter the commit.",
+        "Using the 'Last Published' date inside the HTML reports: it is pinned by project.build.outputTimestamp."
+      ],
+      "limitations": [
+        "File times show that a file was written, not that its behaviour changed. A fresh checkout makes every file look new.",
+        "Only Java sources are compared. Changes to resources, templates or build files are not detected."
+      ],
+      "why": "A judgement based on reports from different code is a judgement about different code.",
+      "investigate": [
+        "Compare the commits and file times in the Assessment metadata view.",
+        "Run the build again (outside this dashboard) when evidence is stale or partial."
+      ],
+      "decisions": "Whether to rely on the reports or to run the build again first."
+    }
+  }
+}

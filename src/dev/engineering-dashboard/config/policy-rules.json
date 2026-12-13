@@ -1,0 +1,654 @@
+{
+  "description": "Machine-readable form of docs/engineering/engineering-assessment-policy.md. Thresholds and rule wording live here so they can be changed and tested without touching extraction or presentation code. Every rule cites the policy section it implements.",
+  "policyDocument": "docs/engineering/engineering-assessment-policy.md",
+  "lenses": [
+    {
+      "id": "functional-correctness",
+      "rank": 1,
+      "title": "Functional correctness",
+      "catalogueSection": "Functional Correctness",
+      "policyRef": "Policy §5 Functional Correctness",
+      "reportIds": [
+        "surefire",
+        "jacoco"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "security",
+      "rank": 2,
+      "title": "Security",
+      "catalogueSection": "Security",
+      "policyRef": "Policy §5 Security",
+      "reportIds": [
+        "cyclonedx",
+        "configprops"
+      ],
+      "evidence": [
+        {
+          "id": "vulnerability-scan",
+          "label": "Dependency vulnerability scan",
+          "learn": "catalogue.Known Dependency Vulnerabilities",
+          "source": null,
+          "why": "No vulnerability scanner has been run. The SBOM is an inventory, not a scan.",
+          "impact": "High"
+        },
+        {
+          "id": "security-testing",
+          "label": "Security tests and static analysis",
+          "learn": "catalogue.Application Security",
+          "source": null,
+          "why": "No security test or static security analysis report exists.",
+          "impact": "High"
+        }
+      ]
+    },
+    {
+      "id": "test-effectiveness",
+      "rank": 3,
+      "title": "Test effectiveness",
+      "catalogueSection": "Test Effectiveness",
+      "policyRef": "Policy §5 Test Effectiveness",
+      "reportIds": [
+        "jacoco",
+        "surefire"
+      ],
+      "evidence": [
+        {
+          "id": "branch-coverage",
+          "label": "Branch coverage",
+          "learn": "catalogue.Branch Coverage",
+          "source": {
+            "artifact": "jacoco-xml"
+          },
+          "rule": "coverage.branch",
+          "why": "JaCoCo data and a policy rule both exist.",
+          "impact": "Medium"
+        },
+        {
+          "id": "line-coverage",
+          "label": "Line coverage",
+          "learn": "catalogue.Line Coverage",
+          "source": {
+            "artifact": "jacoco-xml"
+          },
+          "rule": "coverage.line",
+          "why": "JaCoCo data and a policy rule both exist.",
+          "impact": "Medium"
+        }
+      ]
+    },
+    {
+      "id": "maintainability",
+      "rank": 4,
+      "title": "Maintainability",
+      "catalogueSection": "Maintainability and Code Quality",
+      "policyRef": "Policy §5 Maintainability",
+      "reportIds": [
+        "jacoco",
+        "checkstyle-enforced",
+        "checkstyle-site"
+      ],
+      "evidence": [
+        {
+          "id": "method-complexity",
+          "label": "Cyclomatic complexity per method",
+          "learn": "catalogue.Cyclomatic Complexity",
+          "source": {
+            "artifact": "jacoco-xml"
+          },
+          "rule": "complexity.method",
+          "why": "JaCoCo records complexity and a policy rule exists.",
+          "impact": "Medium"
+        },
+        {
+          "id": "duplication",
+          "label": "Code duplication",
+          "learn": "catalogue.Code Duplication",
+          "source": null,
+          "why": "No duplication analysis has been run.",
+          "impact": "Low"
+        },
+        {
+          "id": "static-analysis",
+          "label": "Static analysis findings",
+          "learn": "catalogue.Static Analysis Findings",
+          "source": null,
+          "why": "No static analysis report (for example SpotBugs or PMD) exists.",
+          "impact": "Medium"
+        }
+      ]
+    },
+    {
+      "id": "architecture",
+      "rank": 5,
+      "title": "Software architecture",
+      "catalogueSection": "Software Architecture",
+      "policyRef": "Policy §5 Software Architecture",
+      "reportIds": [
+        "beans",
+        "mappings",
+        "conditions"
+      ],
+      "evidence": [
+        {
+          "id": "architecture-rules",
+          "label": "Dependency cycles and boundary violations",
+          "learn": "catalogue.Dependency Cycles and Boundary Violations",
+          "source": null,
+          "why": "No architecture rules are defined and no architecture analysis has been run.",
+          "impact": "Medium"
+        },
+        {
+          "id": "component-inventory",
+          "label": "Spring component inventory",
+          "learn": "catalogue.Spring Component Inventory",
+          "source": {
+            "endpoint": "beans"
+          },
+          "rule": "none",
+          "why": "The policy forbids inferring architectural quality from component counts.",
+          "impact": "Low"
+        }
+      ]
+    },
+    {
+      "id": "reliability",
+      "rank": 6,
+      "title": "Reliability",
+      "catalogueSection": "Reliability and Observability",
+      "policyRef": "Policy §5 Reliability",
+      "reportIds": [
+        "health",
+        "http"
+      ],
+      "evidence": [
+        {
+          "id": "health",
+          "label": "Application health",
+          "learn": "catalogue.Application Health",
+          "source": {
+            "endpoint": "health"
+          },
+          "rule": "health.status",
+          "why": "The health endpoint is live and policy §5 covers it.",
+          "impact": "Medium"
+        },
+        {
+          "id": "error-rate",
+          "label": "HTTP error rate",
+          "learn": "catalogue.HTTP Error Rate",
+          "source": {
+            "metric": "http.server.requests"
+          },
+          "rule": "none",
+          "why": "No operational requirement or representative workload is defined.",
+          "impact": "Medium"
+        },
+        {
+          "id": "resilience",
+          "label": "Recovery and resilience",
+          "learn": "catalogue.Recovery and Resilience",
+          "source": null,
+          "why": "No failure-injection test or operational record exists.",
+          "impact": "High"
+        }
+      ]
+    },
+    {
+      "id": "performance",
+      "rank": 7,
+      "title": "Performance",
+      "catalogueSection": "Performance and JVM",
+      "policyRef": "Policy §5 Performance; JVM and Resource Health",
+      "reportIds": [
+        "http",
+        "jvm",
+        "threaddump"
+      ],
+      "evidence": [
+        {
+          "id": "latency",
+          "label": "Request latency",
+          "learn": "catalogue.Request Latency",
+          "source": {
+            "metric": "http.server.requests"
+          },
+          "rule": "none",
+          "why": "No performance objective is defined, P95 and P99 are not exposed, and an idle local application is not a workload.",
+          "impact": "Medium"
+        },
+        {
+          "id": "jvm-memory",
+          "label": "JVM memory",
+          "learn": "catalogue.JVM Memory",
+          "source": {
+            "metric": "jvm.memory.used"
+          },
+          "rule": "none",
+          "why": "The policy defines no threshold, and a single snapshot cannot support a judgement.",
+          "impact": "Low"
+        },
+        {
+          "id": "load-test",
+          "label": "Load test results",
+          "learn": "catalogue.Throughput",
+          "source": null,
+          "why": "No load test has been run.",
+          "impact": "Medium"
+        }
+      ]
+    },
+    {
+      "id": "database",
+      "rank": 8,
+      "title": "Database engineering",
+      "catalogueSection": "Database Engineering",
+      "policyRef": "Policy §5 Database Engineering",
+      "reportIds": [
+        "db",
+        "caches"
+      ],
+      "evidence": [
+        {
+          "id": "pool-saturation",
+          "label": "Connection pool saturation",
+          "learn": "catalogue.Connection Pool Saturation",
+          "source": {
+            "metric": "hikaricp.connections.active"
+          },
+          "rule": "none",
+          "why": "The policy defines no threshold without a representative workload.",
+          "impact": "Low"
+        },
+        {
+          "id": "query-efficiency",
+          "label": "Query efficiency",
+          "learn": "catalogue.Query Efficiency",
+          "source": {
+            "metric": "hibernate.statements"
+          },
+          "rule": "none",
+          "why": "Hibernate statistics can be observed, but the policy defines no rule without a representative workload.",
+          "impact": "Medium"
+        }
+      ]
+    },
+    {
+      "id": "dependency-build",
+      "rank": 9,
+      "title": "Dependency and build health",
+      "catalogueSection": "Dependency and Build Engineering",
+      "policyRef": "Policy §5 Dependency and Build Health",
+      "reportIds": [
+        "dependencies",
+        "cyclonedx",
+        "site"
+      ],
+      "evidence": [
+        {
+          "id": "dependency-inventory",
+          "label": "Dependency inventory",
+          "learn": "catalogue.Dependency Health",
+          "source": {
+            "artifact": "dependencies-html"
+          },
+          "rule": "none",
+          "why": "The policy forbids judging by dependency count, and no conflict or support analysis exists.",
+          "impact": "Low"
+        },
+        {
+          "id": "dependency-analysis",
+          "label": "Unused and conflicting dependencies",
+          "learn": "catalogue.Dependency Health",
+          "source": null,
+          "why": "No dependency analysis report exists.",
+          "impact": "Medium"
+        },
+        {
+          "id": "build-history",
+          "label": "Build reliability",
+          "learn": "catalogue.Build Reliability",
+          "source": null,
+          "why": "No build log or CI history is kept in the project.",
+          "impact": "Low"
+        }
+      ]
+    },
+    {
+      "id": "coding-standards",
+      "rank": 10,
+      "title": "Coding standards",
+      "catalogueSection": "Coding Standards and Formatting",
+      "policyRef": "Policy §5 Coding Standards",
+      "reportIds": [
+        "checkstyle-enforced",
+        "checkstyle-site",
+        "javaformat"
+      ],
+      "evidence": [
+        {
+          "id": "checkstyle-enforced",
+          "label": "Enforced Checkstyle rules (nohttp)",
+          "learn": "catalogue.Checkstyle Violations",
+          "source": {
+            "artifact": "checkstyle-xml"
+          },
+          "rule": "checkstyle.enforced",
+          "why": "The result of the build's own ruleset exists and policy §5 covers it.",
+          "impact": "Low"
+        },
+        {
+          "id": "checkstyle-generic",
+          "label": "Generic Checkstyle report (Maven Site)",
+          "learn": "catalogue.Checkstyle Violations",
+          "source": {
+            "artifact": "checkstyle-html"
+          },
+          "rule": "none",
+          "why": "This report uses a generic ruleset the project does not enforce, so policy §5 does not judge it.",
+          "impact": "Low"
+        },
+        {
+          "id": "formatting",
+          "label": "Formatting compliance",
+          "learn": "catalogue.Formatting Compliance",
+          "source": null,
+          "why": "Spring JavaFormat validates during the build but writes no report.",
+          "impact": "Low"
+        }
+      ]
+    }
+  ],
+  "states": [
+    "Good",
+    "Needs Attention",
+    "Poor",
+    "Not Assessed",
+    "Not Applicable"
+  ],
+  "confidence": {
+    "levels": [
+      "High",
+      "Medium",
+      "Low",
+      "Insufficient"
+    ],
+    "matrix": {
+      "direct": {
+        "current": "High",
+        "partial": "Medium",
+        "unknown": "Medium",
+        "stale": "Low"
+      },
+      "source-scan": {
+        "current": "Medium",
+        "partial": "Medium",
+        "unknown": "Medium",
+        "stale": "Low"
+      },
+      "log-derived": {
+        "current": "Low",
+        "partial": "Low",
+        "unknown": "Low",
+        "stale": "Low"
+      },
+      "missing": {
+        "current": "Insufficient",
+        "partial": "Insufficient",
+        "unknown": "Insufficient",
+        "stale": "Insufficient"
+      }
+    },
+    "downgradeForContextCaveats": true,
+    "definitions": {
+      "High": "Direct, current and reproducible evidence supports the specific judgement (policy §6).",
+      "Medium": "Evidence supports the judgement, but important contextual information is missing (policy §6).",
+      "Low": "Evidence is incomplete, indirect or based on a limited observation (policy §6).",
+      "Insufficient": "No defensible judgement can be made (policy §6)."
+    }
+  },
+  "ranking": {
+    "description": "Policy §7. Findings are ordered by comparing these keys in turn; nothing is added up into a score. Precedence lifts critical security, data integrity and availability risks above everything else. Lens priority only breaks ties.",
+    "order": [
+      "precedence",
+      "category",
+      "impact",
+      "severity",
+      "confidence",
+      "actionability",
+      "lensRank",
+      "rulePriority"
+    ],
+    "categoryOrder": [
+      "risk",
+      "gap",
+      "strength",
+      "observation"
+    ],
+    "categoryByState": {
+      "Poor": "risk",
+      "Needs Attention": "risk",
+      "Not Assessed": "gap",
+      "Good": "strength",
+      "Not Applicable": "observation"
+    },
+    "impactOrder": [
+      "High",
+      "Medium",
+      "Low"
+    ],
+    "severityOrder": [
+      "Critical",
+      "Major",
+      "Moderate",
+      "Minor",
+      "None"
+    ],
+    "actionabilityOrder": [
+      "High",
+      "Medium",
+      "Low"
+    ],
+    "precedence": {
+      "severity": "Critical",
+      "riskClasses": [
+        "security",
+        "data-integrity",
+        "availability"
+      ]
+    },
+    "defaultSeverityByState": {
+      "Poor": "Major",
+      "Needs Attention": "Moderate"
+    },
+    "paretoFraction": 0.2,
+    "minimumFindings": 5
+  },
+  "rules": {
+    "tests.execution": {
+      "evaluator": "test-execution",
+      "lens": "functional-correctness",
+      "policyType": "Objective test execution result",
+      "policyRef": "Policy §5 Functional Correctness",
+      "text": "Good: all executed tests pass, with a non-empty test suite. Poor: one or more unexplained failures or errors. Not Assessed: no valid test results.",
+      "caveat": "Passing tests must not be described as proof of complete application correctness.",
+      "priority": 1,
+      "impact": "High",
+      "actionability": "High"
+    },
+    "tests.skipped": {
+      "evaluator": "count-maximum",
+      "parameters": {
+        "goodAtMost": 0,
+        "otherwise": "Needs Attention"
+      },
+      "lens": "functional-correctness",
+      "policyType": "Objective test execution result",
+      "policyRef": "Policy §5 Functional Correctness",
+      "text": "Unexpected skipped tests require investigation. Good: no skipped tests. Needs Attention: one or more skipped or aborted tests.",
+      "priority": 3,
+      "impact": "Medium",
+      "actionability": "High"
+    },
+    "tests.externalDatabase": {
+      "evaluator": "external-suite-execution",
+      "lens": "functional-correctness",
+      "policyType": "Objective test execution result (applied per database)",
+      "policyRef": "Policy §5 Functional Correctness",
+      "text": "Good: the database's integration tests executed and all passed. Needs Attention: they were skipped, aborted or absent, so behaviour on this database is unverified in this run. Poor: failures or errors. Not Assessed: no valid test results.",
+      "priority": 2,
+      "impact": "High",
+      "actionability": "High"
+    },
+    "coverage.branch": {
+      "evaluator": "threshold-bands",
+      "parameters": {
+        "bands": [
+          {
+            "min": 80,
+            "state": "Good"
+          },
+          {
+            "min": 60,
+            "state": "Needs Attention"
+          },
+          {
+            "state": "Poor"
+          }
+        ]
+      },
+      "lens": "test-effectiveness",
+      "policyType": "Suggested engineering heuristic",
+      "policyRef": "Policy §5 Test Effectiveness",
+      "text": "Good: 80% or above. Needs Attention: 60% to below 80%. Poor: below 60%. Starting points, not universal standards.",
+      "priority": 1,
+      "impact": "Medium",
+      "actionability": "High"
+    },
+    "coverage.line": {
+      "evaluator": "threshold-bands",
+      "parameters": {
+        "bands": [
+          {
+            "min": 80,
+            "state": "Good"
+          },
+          {
+            "min": 60,
+            "state": "Needs Attention"
+          },
+          {
+            "state": "Poor"
+          }
+        ]
+      },
+      "lens": "test-effectiveness",
+      "policyType": "Suggested engineering heuristic",
+      "policyRef": "Policy §5 Test Effectiveness",
+      "text": "Good: 80% or above. Needs Attention: 60% to below 80%. Poor: below 60%. Starting points, not universal standards.",
+      "priority": 2,
+      "impact": "Medium",
+      "actionability": "High"
+    },
+    "complexity.method": {
+      "evaluator": "threshold-bands",
+      "parameters": {
+        "direction": "lower-is-better",
+        "bands": [
+          {
+            "max": 10,
+            "state": "Good"
+          },
+          {
+            "max": 20,
+            "state": "Needs Attention"
+          },
+          {
+            "state": "Poor"
+          }
+        ]
+      },
+      "lens": "maintainability",
+      "policyType": "Suggested engineering heuristic",
+      "policyRef": "Policy §5 Maintainability",
+      "text": "Good: 1–10. Needs Attention: 11–20. Poor: above 20.",
+      "priority": 1,
+      "impact": "Medium",
+      "actionability": "Medium"
+    },
+    "checkstyle.enforced": {
+      "evaluator": "count-maximum",
+      "parameters": {
+        "goodAtMost": 0,
+        "otherwise": "Needs Attention"
+      },
+      "lens": "coding-standards",
+      "policyType": "Project-defined quality gate",
+      "policyRef": "Policy §5 Coding Standards",
+      "text": "Good: no violations of the project's enforced rules. Needs Attention: meaningful violations or ruleset inconsistencies. Not Assessed: the active ruleset is unknown or evidence is insufficient.",
+      "caveat": "Covers only the rules the project enforces. Violations of a generic ruleset are not judged.",
+      "priority": 1,
+      "impact": "Low",
+      "actionability": "High"
+    },
+    "health.status": {
+      "evaluator": "health-status",
+      "parameters": {
+        "good": [
+          "UP"
+        ],
+        "poor": [
+          "DOWN",
+          "OUT_OF_SERVICE"
+        ]
+      },
+      "lens": "reliability",
+      "policyType": "Context-dependent operational requirement",
+      "policyRef": "Policy §5 Reliability",
+      "text": "Good: assessed health indicators are healthy. Poor: one or more required components are unhealthy. Not Assessed: no current health information.",
+      "caveat": "Applies only to the health observed now, not to overall reliability.",
+      "priority": 1,
+      "impact": "High",
+      "actionability": "High",
+      "riskClass": "availability"
+    }
+  },
+  "evidenceStates": {
+    "description": "Policy §3 \"Evidence states\". They describe the evidence and the dashboard's progress, never engineering health. Every lens, finding and evidence signal carries exactly one.",
+    "order": [
+      "stale",
+      "incomplete",
+      "not-collected",
+      "available-not-assessed",
+      "no-rule",
+      "assessed"
+    ],
+    "states": {
+      "assessed": {
+        "label": "Assessed",
+        "meaning": "Evidence was read and a policy rule or a recorded review was applied to it."
+      },
+      "available-not-assessed": {
+        "label": "Evidence available, not yet assessed",
+        "meaning": "Evidence exists, but this dashboard does not assess it yet. This is implementation progress, not a health signal."
+      },
+      "not-collected": {
+        "label": "Evidence not collected",
+        "meaning": "No tool run, report or endpoint provides this evidence."
+      },
+      "stale": {
+        "label": "Stale evidence",
+        "meaning": "The evidence was produced from different or since-changed code, so it cannot support a current judgement."
+      },
+      "incomplete": {
+        "label": "Incomplete or malformed evidence",
+        "meaning": "Evidence exists, but part of it is unreadable, inconsistent, or does not cover all current code."
+      },
+      "no-rule": {
+        "label": "No applicable assessment rule",
+        "meaning": "Evidence can be observed, but the policy defines no rule or objective that would turn it into a judgement."
+      }
+    }
+  }
+}

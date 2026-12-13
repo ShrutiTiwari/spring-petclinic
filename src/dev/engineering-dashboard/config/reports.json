@@ -1,0 +1,39 @@
+{
+  "description": "Report registry for the Report Library. 'html' and 'data' refer to artifact ids from the evidence manifest (EvidenceArtifacts.java); 'live' refers to Actuator endpoint ids or metric names. Availability is always checked at load time, never assumed.",
+  "groups": [
+    {
+      "id": "build",
+      "title": "Build-time reports",
+      "subtitle": "Snapshots written by earlier Maven runs. This page reads them; it never regenerates them.",
+      "items": [
+        { "id": "surefire", "label": "Surefire test results", "tool": "surefire", "html": "surefire-html", "testReports": true },
+        { "id": "jacoco", "label": "JaCoCo coverage", "tool": "jacoco", "html": "jacoco-html", "data": ["jacoco-xml", "jacoco-csv"] },
+        { "id": "checkstyle-enforced", "label": "Checkstyle: enforced build check", "tool": "checkstyle", "provenance": "checkstyle-enforced", "noHtml": "Written by the build's own check in the validate phase, as XML only. This is the ruleset the project enforces.", "data": ["checkstyle-xml", "checkstyle-ruleset"] },
+        { "id": "checkstyle-site", "label": "Checkstyle: Maven Site report", "tool": "checkstyle", "provenance": "checkstyle-site", "html": "checkstyle-html" },
+        { "id": "javaformat", "label": "Spring JavaFormat validation", "tool": "spring-javaformat", "noReport": "Runs as a pass/fail check in Maven's validate phase and writes no report file. No result can be shown; see the plugin configuration in the build file.", "data": ["pom"] },
+        { "id": "site", "label": "Maven Site", "tool": "maven-site", "html": "site-index" },
+        { "id": "dependencies", "label": "Dependency reports", "tool": "maven-project-info-reports", "html": "dependencies-html", "extraHtml": ["dependency-management-html", "plugins-html"] },
+        { "id": "cyclonedx", "label": "CycloneDX SBOM", "tool": "cyclonedx", "noHtml": "CycloneDX writes JSON and XML, not HTML. Open the machine-readable files or the live Actuator SBOM endpoint.", "data": ["sbom-json", "sbom-xml"], "live": { "endpoint": "sbom", "path": "/actuator/sbom/application" } }
+      ]
+    },
+    {
+      "id": "runtime",
+      "title": "Live runtime (Spring Boot Actuator)",
+      "subtitle": "Current values from this running JVM, which handles only local, idle traffic. Values here are for observation, not judgement.",
+      "items": [
+        { "id": "actuator", "label": "Actuator index", "tool": "actuator", "live": { "endpoint": "self", "path": "/actuator" } },
+        { "id": "health", "label": "Health", "tool": "actuator-health", "live": { "endpoint": "health", "path": "/actuator/health" } },
+        { "id": "info", "label": "Build and git info", "tool": "actuator-info", "live": { "endpoint": "info", "path": "/actuator/info" } },
+        { "id": "jvm", "label": "JVM metrics", "tool": "micrometer-jvm", "live": { "endpoint": "metrics", "metric": "jvm.memory.used", "path": "/actuator/metrics/jvm.memory.used" } },
+        { "id": "http", "label": "HTTP metrics", "tool": "micrometer-http", "live": { "endpoint": "metrics", "metric": "http.server.requests", "path": "/actuator/metrics/http.server.requests" } },
+        { "id": "db", "label": "Database connection metrics", "tool": "hikaricp", "live": { "endpoint": "metrics", "metric": "hikaricp.connections.active", "path": "/actuator/metrics/hikaricp.connections.active" } },
+        { "id": "threaddump", "label": "Thread dump", "tool": "actuator-threaddump", "live": { "endpoint": "threaddump", "path": "/actuator/threaddump" } },
+        { "id": "beans", "label": "Spring beans", "tool": "actuator-beans", "live": { "endpoint": "beans", "path": "/actuator/beans" } },
+        { "id": "mappings", "label": "Request mappings", "tool": "actuator-mappings", "live": { "endpoint": "mappings", "path": "/actuator/mappings" } },
+        { "id": "conditions", "label": "Auto-configuration conditions", "tool": "actuator-conditions", "live": { "endpoint": "conditions", "path": "/actuator/conditions" } },
+        { "id": "caches", "label": "Caches", "tool": "actuator-caches", "live": { "endpoint": "caches", "path": "/actuator/caches" } },
+        { "id": "configprops", "label": "Configuration properties", "tool": "actuator-configprops", "live": { "endpoint": "configprops", "path": "/actuator/configprops" } }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,239 @@
+{
+  "description": "Explicit, ordered rules for the Testing and correctness section. Rules are matched against the test class source (read through the evidence API). The first matching rule wins. Edit this file to change classification; no code changes are needed.",
+  "display": {
+    "slowestCount": 5
+  },
+  "classification": {
+    "description": "Test style is decided per class by the first matching rule, then refined per method where the source supports it. 'category' is the coarse unit/integration split; 'style' is the finer breakdown. Infrastructure is a separate tag, because a style (for example real HTTP) can run with or without Docker.",
+    "categories": [
+      "unit",
+      "integration",
+      "unclassified"
+    ],
+    "styles": [
+      {
+        "id": "pure-unit",
+        "label": "Pure unit",
+        "category": "unit",
+        "description": "No Spring test context: plain JUnit, possibly Mockito."
+      },
+      {
+        "id": "web-slice",
+        "label": "Web slice (MockMvc)",
+        "category": "integration",
+        "description": "@WebMvcTest: MVC layer in a Spring context, repositories mocked, no real HTTP server."
+      },
+      {
+        "id": "persistence",
+        "label": "Persistence slice",
+        "category": "integration",
+        "description": "@DataJpaTest-style slice: repositories against a real (embedded or configured) database."
+      },
+      {
+        "id": "full-context",
+        "label": "Full Spring context, in-process",
+        "category": "integration",
+        "description": "@SpringBootTest, test code calls beans directly (no HTTP request is made by the test method)."
+      },
+      {
+        "id": "real-http",
+        "label": "Real HTTP integration",
+        "category": "integration",
+        "description": "@SpringBootTest with an embedded server on a real port, and the test method sends HTTP requests with a client."
+      },
+      {
+        "id": "unclassified",
+        "label": "Unclassified",
+        "category": "unclassified",
+        "description": "Source unavailable, or no rule matched."
+      }
+    ],
+    "rules": [
+      {
+        "id": "real-http",
+        "style": "real-http",
+        "when": {
+          "annotationAnyOf": [
+            "SpringBootTest"
+          ],
+          "sourceMatchesAll": [
+            "\\b(RANDOM|DEFINED)_PORT\\b",
+            "RestClient|RestTestClient|TestRestTemplate|WebTestClient|HttpClient"
+          ]
+        },
+        "reason": "@SpringBootTest on a real port, and the class uses an HTTP client."
+      },
+      {
+        "id": "full-context",
+        "style": "full-context",
+        "when": {
+          "annotationAnyOf": [
+            "SpringBootTest"
+          ]
+        },
+        "reason": "@SpringBootTest without evidence of HTTP calls over a real port."
+      },
+      {
+        "id": "persistence",
+        "style": "persistence",
+        "when": {
+          "annotationAnyOf": [
+            "DataJpaTest",
+            "DataJdbcTest",
+            "JdbcTest"
+          ]
+        },
+        "reason": "Spring data slice annotation."
+      },
+      {
+        "id": "web-slice",
+        "style": "web-slice",
+        "when": {
+          "annotationAnyOf": [
+            "WebMvcTest",
+            "WebFluxTest"
+          ]
+        },
+        "reason": "Spring web slice annotation."
+      },
+      {
+        "id": "pure-unit",
+        "style": "pure-unit",
+        "when": {
+          "sourceAvailable": true,
+          "annotationNoneOf": [
+            "SpringBootTest",
+            "DataJpaTest",
+            "DataJdbcTest",
+            "JdbcTest",
+            "WebMvcTest",
+            "WebFluxTest",
+            "Testcontainers",
+            "ContextConfiguration",
+            "SpringJUnitConfig"
+          ]
+        },
+        "reason": "No Spring test-context or container annotation."
+      }
+    ],
+    "fallback": {
+      "id": "unclassified",
+      "style": "unclassified",
+      "reason": "Test source could not be read, or no rule matched."
+    },
+    "methodRefinement": [
+      {
+        "appliesToStyle": "real-http",
+        "methodMatchesAny": [
+          "RestClient",
+          "restClient",
+          "\\brest\\.(get|post|put|patch|delete)\\(",
+          "TestRestTemplate",
+          "WebTestClient",
+          "\\.exchange\\(",
+          "\\.uri\\("
+        ],
+        "otherwiseStyle": "full-context",
+        "reason": "Within a real-HTTP class, only methods whose body sends an HTTP request count as real HTTP. Others call beans in-process."
+      }
+    ],
+    "infrastructureTag": {
+      "id": "docker",
+      "label": "Needs Docker",
+      "sourceMatchesAny": [
+        "@Testcontainers",
+        "spring\\.docker\\.compose\\.skip\\.in-tests=false",
+        "DockerClientFactory"
+      ]
+    }
+  },
+  "externalDatabases": [
+    {
+      "id": "mysql",
+      "label": "MySQL",
+      "when": {
+        "activeProfileAnyOf": [
+          "mysql"
+        ]
+      }
+    },
+    {
+      "id": "postgres",
+      "label": "PostgreSQL",
+      "when": {
+        "activeProfileAnyOf": [
+          "postgres"
+        ]
+      }
+    }
+  ],
+  "provisioning": [
+    {
+      "id": "testcontainers",
+      "label": "Testcontainers (JUnit extension, @Container field)",
+      "sourceMatchesAll": [
+        "@Testcontainers",
+        "@Container"
+      ]
+    },
+    {
+      "id": "docker-compose",
+      "label": "Spring Boot Docker Compose support",
+      "sourceMatchesAny": [
+        "spring\\.docker\\.compose"
+      ]
+    }
+  ],
+  "imageDeclarations": [
+    {
+      "id": "docker-image-name",
+      "pattern": "DockerImageName\\.parse\\(\\s*\"([^\"]+)\""
+    },
+    {
+      "id": "container-constructor",
+      "pattern": "new \\w+Container(?:<[^>]*>)?\\(\\s*\"([^\"]+)\""
+    }
+  ],
+  "composeServiceArguments": {
+    "pattern": "spring\\.docker\\.compose\\.start\\.arguments=([^\"]+)"
+  },
+  "dockerSkipConditions": [
+    {
+      "id": "disabled-without-docker",
+      "pattern": "disabledWithoutDocker\\s*=\\s*true",
+      "outcome": "Disabled",
+      "effect": "When no Docker environment is found, the Testcontainers extension disables the whole class. Surefire reports its tests as skipped and the build stays green."
+    },
+    {
+      "id": "assume-docker-available",
+      "pattern": "assume(?:True|That)\\([^;]*isDockerAvailable",
+      "outcome": "Aborted",
+      "effect": "A JUnit assumption aborts the class when Docker is unavailable. Surefire reports aborted tests as skipped and the build stays green."
+    }
+  ],
+  "logPatterns": {
+    "description": "Regular expressions applied to the console output captured in Surefire XML. Log-derived values are low-confidence: log formats are not a stable contract.",
+    "testcontainersVersion": "Testcontainers version: (\\S+)",
+    "dockerServerVersion": "Server Version: (\\S+)",
+    "dockerOperatingSystem": "Operating System: ([^\\n]+)",
+    "containerCreated": "Creating container for image: (\\S+)",
+    "containerStarted": "Container (\\S+) started in PT([0-9.]+)S",
+    "imagePull": "Image (\\S+) pull took PT([0-9.]+)S",
+    "composeFile": "Using Docker Compose file (\\S+)",
+    "composeLifecycle": "^(\\d{4}-\\d{2}-\\d{2}T[0-9:.]+Z).*DockerCli\\s+:\\s+Container (\\S+)\\s+(Creating|Created|Starting|Started|Healthy|Running)\\s*$",
+    "composePulled": "DockerCli\\s+:\\s+(\\S+) Pulled",
+    "springContextStarted": "Started (\\w+) in ([0-9.]+) seconds",
+    "sqlStatement": "org\\.hibernate\\.SQL\\s+:"
+  },
+  "buildConfigurationChecks": {
+    "rerunFailingTests": "rerunFailingTestsCount",
+    "mutationTesting": "pitest|pitest-maven|info\\.solidsoft\\.pitest",
+    "failsafe": "maven-failsafe-plugin"
+  },
+  "helperImages": {
+    "description": "Images started by Testcontainers for its own housekeeping. Reported separately, never as a database image.",
+    "patterns": [
+      "^testcontainers/ryuk"
+    ]
+  }
+}

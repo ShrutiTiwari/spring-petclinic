@@ -1,0 +1,10 @@
+{
+  "description": "Fixed limits for the Overview. Adding a lens never adds a block or lengthens a list: extra items are reached through \"view all\" links.",
+  "limits": {
+    "metrics": 4,
+    "risks": 3,
+    "strengths": 3,
+    "gaps": 3,
+    "investigations": 2
+  }
+}

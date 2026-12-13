@@ -46,6 +46,7 @@ out/
 _site/
 *.css
 !petclinic.css
+!src/dev/engineering-dashboard/css/*.css
 
 ### JMeter ###
 jmeter.log

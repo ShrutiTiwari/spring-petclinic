@@ -1,0 +1,9 @@
+{
+  "name": "petclinic-engineering-dashboard",
+  "private": true,
+  "description": "Development-only Engineering Health Dashboard. No dependencies: tests use the built-in node:test runner.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
+  }
+}
